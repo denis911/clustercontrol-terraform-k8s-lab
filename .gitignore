@@ -224,3 +224,9 @@ __marimo__/
 
 # old code folder for agent to copy as an inspiration
 to_delete/
+
+# Terraform & SSH keys
+.terraform/
+*.tfstate*
+*.pem
+id_ed25519*
