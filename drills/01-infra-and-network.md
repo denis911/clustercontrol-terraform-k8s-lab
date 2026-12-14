@@ -12,6 +12,8 @@ docker build -f docker/Dockerfile.systemd-node -t cc-systemd-node:latest docker/
 
 ```bash
 terraform -chdir=terraform/01-infra init
+terraform -chdir=terraform/01-infra validate
+terraform -chdir=terraform/01-infra plan
 terraform -chdir=terraform/01-infra apply -auto-approve
 ```
 
@@ -31,5 +33,11 @@ docker exec cc-controller ssh -o StrictHostKeyChecking=no root@172.28.0.12 hostn
 ```
 
 **Success Criteria:** Both `db-node-1` and `db-node-2` return their hostnames without prompting for a password.
+
+## 5. Teardown (When Finished With the Lab)
+
+```bash
+terraform -chdir=terraform/01-infra destroy -auto-approve
+```
 
 Next: [Drill 02: Install ClusterControl 2.5.x](02-install-clustercontrol.md)
