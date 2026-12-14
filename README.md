@@ -103,6 +103,9 @@ All containers run on an isolated Docker bridge network (`cc_lab_net`, `172.28.0
 4. **Shared WSL2 Kernel & Virtual Volumes:**
    - *Decision:* Lightweight local Docker volumes on WSL2.
    - *Tradeoff:* Per-node `sysctl` kernel tuning and realistic block-device I/O latency cannot be benchmarked accurately.
+5. **Installer Path (`/root/install-cc` vs. `/tmp/install-cc`):**
+   - *Decision:* `scripts/install-cc.sh` downloads `install-cc` to `/root/install-cc` instead of `/tmp/install-cc`.
+   - *Why:* Severalnines' official docs use `/tmp` for standard Linux VMs, but `systemd` containers mount `/tmp` as `tmpfs` with `noexec` (and `docker cp` writes under the `tmpfs` mount). `/root` (`0700`) is safe from unprivileged `/tmp` race conditions; the only tradeoff is that `/root/install-cc` persists until manually removed.
 
 ---
 
