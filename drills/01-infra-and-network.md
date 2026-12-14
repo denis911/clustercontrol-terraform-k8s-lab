@@ -40,4 +40,12 @@ docker exec cc-controller ssh -o StrictHostKeyChecking=no root@172.28.0.12 hostn
 terraform -chdir=terraform/01-infra destroy -auto-approve
 ```
 
+Verify no lab state or containers remain:
+
+```bash
+terraform -chdir=terraform/01-infra state list
+docker ps -a
+docker network ls
+```
+
 Next: [Drill 02: Install ClusterControl 2.5.x](02-install-clustercontrol.md)
