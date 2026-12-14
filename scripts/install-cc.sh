@@ -8,7 +8,7 @@ export S9S_CMON_PASSWORD
 export S9S_ROOT_PASSWORD
 
 INSTALLER_URL="https://severalnines.com/downloads/cmon/install-cc"
-INSTALLER_PATH="/tmp/install-cc"
+INSTALLER_PATH="/root/install-cc"
 
 echo "Downloading ClusterControl installer from ${INSTALLER_URL}..."
 curl -fsSL "${INSTALLER_URL}" -o "${INSTALLER_PATH}"
