@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# old code folder for agent to copy as an inspiration
+to_delete/
