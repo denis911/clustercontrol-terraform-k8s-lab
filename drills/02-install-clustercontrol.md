@@ -5,9 +5,9 @@
 ## 1. Copy & Run `scripts/install-cc.sh`
 
 ```bash
-docker cp scripts/install-cc.sh cc-controller:/tmp/install-cc.sh
+docker cp scripts/install-cc.sh cc-controller:/root/install-cc.sh
 docker exec -e S9S_CMON_PASSWORD='ChangeMe_Cmon123!' -e S9S_ROOT_PASSWORD='ChangeMe_Root123!' \
-  cc-controller bash -c "chmod +x /tmp/install-cc.sh && /tmp/install-cc.sh"
+  cc-controller bash -c "chmod +x /root/install-cc.sh && /root/install-cc.sh"
 ```
 
 ## 2. Verify Services
