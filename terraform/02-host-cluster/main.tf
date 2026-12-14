@@ -12,7 +12,6 @@ provider "clustercontrol" {
   cc_api_url           = var.cc_api_url
   cc_api_user          = var.cc_api_user
   cc_api_user_password = var.cc_api_user_password
-  insecure             = true
 }
 
 resource "clustercontrol_db_cluster" "pg17_plane_a" {
