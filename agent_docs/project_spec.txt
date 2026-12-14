@@ -1,0 +1,166 @@
+================================================================================
+PROJECT SPECIFICATION: HYBRID CLUSTERCONTROL FLEET LAB (CONTAINERS + K8S + IAC)
+Target Environment: Windows 11 Workstation (32 GB RAM, Docker Desktop / WSL2)
+Purpose: Educational & Evaluation Lab (Public GitHub Repository)
+================================================================================
+
+1. OBJECTIVE
+Build a local, reproducible hybrid database operations lab on Windows 11 using
+Terraform, systemd-enabled Linux containers, and local Kubernetes (Docker
+Desktop K8s or Kind). The lab demonstrates Severalnines ClusterControl 2.5.x
+managing two distinct operational planes from a single console:
+  Plane A (Traditional Host Ops): 2x Ubuntu 22.04 systemd containers managed
+    agentlessly over SSH + CMON + Terraform (`severalnines/clustercontrol`).
+  Plane B (Cloud-Native K8s Ops): Local Kubernetes cluster connected via
+    `kuber-proxy` (gRPC 50051) + `kuber-agent` Helm chart to orchestrate
+    CloudNativePG (PostgreSQL) and/or MOCO (MySQL) operators.
+
+2. ARCHITECTURE & NETWORK TOPOLOGY (BRIDGE SUBNET: 172.28.0.0/24)
+
+  +--------------------------------------------------------------------------+
+  | WINDOWS 11 HOST (32 GB RAM, Docker Desktop + WSL2)                       |
+  |                                                                          |
+  |  [ Engineer Browser ]              [ Terraform CLI ]                     |
+  |    https://localhost:9443            Docker Provider + CC Provider       |
+  |           |                                 |                            |
+  |           v                                 v                            |
+  |  +--------------------------------------------------------------------+  |
+  |  | DOCKER BRIDGE NETWORK: cc_lab_net (172.28.0.0/24, GW 172.28.0.1)  |  |
+  |  |                                                                    |  |
+  |  |  +--------------------------------------------------------------+  |  |
+  |  |  | cc-controller (172.28.0.10)                                  |  |  |
+  |  |  | - OS: Ubuntu 22.04 System Container (+ systemd + sshd)       |  |  |
+  |  |  | - Software: ClusterControl 2.5.x (Ops-C UI, CMON, kuber-proxy) |  |  |
+  |  |  | - Ports: 9443->443 (Web UI), 9501->9501 (RPC), 50051 (gRPC)  |  |  |
+  |  |  +-------+------------------------+------------------------+----+  |  |
+  |  |          |                        |                        |        |  |
+  |  |          | PLANE A: Agentless SSH |                        |        |  |
+  |  |          | (CMON + Terraform)     |                        |        |  |
+  |  |          v                        v                        |        |  |
+  |  |  +---------------+        +---------------+                |        |  |
+  |  |  | db-node-1     |        | db-node-2     |                |        |  |
+  |  |  | 172.28.0.11   |        | 172.28.0.12   |                |        |  |
+  |  |  | Ubuntu 22.04  |        | Ubuntu 22.04  |                |        |  |
+  |  |  | + systemd     |        | + systemd     |                |        |  |
+  |  |  | + sshd + sudo |        | + sshd + sudo |                |        |  |
+  |  |  | Role: Primary |        | Role: Replica |                |        |  |
+  |  |  +---------------+        +---------------+                |        |  |
+  |  +------------------------------------------------------------+--------+  |
+  |                                                               |           |
+  |  +------------------------------------------------------------+--------+  |
+  |  | PLANE B: LOCAL KUBERNETES CLUSTER (Docker Desktop K8s or Kind)      |  |
+  |  |                                                            |        |  |
+  |  |  +------------------------------------+                    |        |  |
+  |  |  | Namespace: severalnines-system     |                    |        |  |
+  |  |  | - kuber-agent (Helm Chart)         |--- gRPC (50051) ---+        |  |
+  |  |  |   (Outbound connection to proxy)   |    (host.docker.internal)   |  |
+  |  |  +-----------------+------------------+                             |  |
+  |  |                    | Reconciles CRDs (or GitOps via Argo CD)        |  |
+  |  |                    v                                                |  |
+  |  |  +------------------------------------+                             |  |
+  |  |  | Namespace: cnpg-system / db-prod   |                             |  |
+  |  |  | - CloudNativePG Operator (CNPG)    |                             |  |
+  |  |  | - PostgreSQL Pods + PVCs           |                             |  |
+  |  |  +------------------------------------+                             |  |
+  |  +---------------------------------------------------------------------+  |
+  +--------------------------------------------------------------------------+
+
+3. LICENSING, TRIAL BEHAVIOR & IP COMPLIANCE REQUIREMENTS
+The generated repository (`README.md`, `scripts/`, and Terraform configs) MUST
+enforce and document the following licensing boundaries:
+
+- No Vendored Proprietary Binaries:
+  - Do NOT commit Severalnines `.deb`/`.rpm` archives, installer blobs, or
+    pre-built ClusterControl container images into Git.
+  - Fetch `install-cc` dynamically at runtime from Severalnines' official URL
+    (`https://severalnines.com/downloads/cmon/install-cc`) so every user
+    directly accepts Severalnines' End User License Agreement (EULA).
+- Transparent 30-Day Trial vs. Community Edition (CE) Behavior:
+  - Fresh online installations automatically activate a 30-day Enterprise
+    Edition trial (no credit card required), unlocking Plane B (Kubernetes
+    Operator Management via `kuber-proxy` + `kuber-agent`), automated backups,
+    load balancers, and auto-failover.
+  - After 30 days, ClusterControl automatically reverts to the perpetual free
+    Community Edition (CE), which supports Plane A basic host-based cluster
+    deployment, monitoring, and performance advisors, while commercial Day-2
+    features and Kubernetes orchestration are gated.
+- Anti-Circumvention & Non-Commercial Notice:
+  - Do NOT include scripts, cron jobs, or instructions designed to bypass,
+    reset, or extend the 30-day Enterprise evaluation period.
+  - Include a prominent `Licensing, Trial Behavior & Legal Disclaimer` section
+    at the top of `README.md` clarifying educational/evaluation intent,
+    non-affiliation with Severalnines AB, and trademark ownership.
+
+4. CRITICAL TECHNICAL RULES FOR CODING AGENT
+- DO NOT pull `severalnines/clustercontrol` from Docker Hub: That image is
+  officially deprecated and frozen at v2.0.0 (which lacks Kubernetes operator
+  management). Install ClusterControl 2.5.x fresh inside `cc-controller` via
+  Severalnines' official `install-cc` script so `Ops-C` UI and
+  `clustercontrol-kuber-proxy` are installed.
+- System Container Base (`cc-controller`, `db-node-1`, `db-node-2`):
+  - Must boot `/sbin/init` (`systemd`) with `privileged = true` and
+    `/sys/fs/cgroup:/sys/fs/cgroup:rw` mounted.
+  - Pre-install: `openssh-server`, `sudo`, `curl`, `wget`, `gnupg2`,
+    `ca-certificates`, `iproute2`, `net-tools`, `python3`, `lsb-release`.
+  - Generate an ED25519 keypair in Terraform (`tls_private_key`), inject the
+    public key into all 3 containers, and place the private key on
+    `cc-controller` at `/root/.ssh/id_ed25519` (chmod 600).
+- Kubernetes Connectivity (`kuber-agent` -> `kuber-proxy`):
+  - Expose TCP port `50051` on `cc-controller` to the Windows/WSL2 host
+    (`50051:50051`).
+  - When registering the Kubernetes environment in ClusterControl UI
+    (Kubernetes -> Environments -> Connect Environment), point the agent's
+    gRPC target host to `host.docker.internal:50051` (or the host's bridge IP
+    `172.28.0.1`) so pods inside Docker Desktop K8s or Kind can reach
+    `kuber-proxy` running inside `cc-controller`.
+- Tooling Scope Boundary:
+  - Plane A (`db-node-1..2`) IS tracked by CMON and managed via Terraform
+    (`severalnines/clustercontrol` provider), `s9s` CLI, and RPC API.
+  - Plane B (Kubernetes clusters) is NOT tracked by CMON; do NOT attempt to
+    manage Kubernetes operator clusters using the ClusterControl Terraform
+    provider. Manage Plane B via ClusterControl Web UI or GitOps (GitHub PRs
+    + Argo CD).
+
+5. REPOSITORY FILE STRUCTURE TO GENERATE
+hybrid-clustercontrol-lab/
+├── docker/
+│   └── Dockerfile.systemd-node      # Ubuntu 22.04 + systemd + sshd + sudo
+├── terraform/
+│   ├── 01-infra/                    # Network, image, 3 system containers, keys
+│   │   ├── main.tf
+│   │   ├── variables.tf
+│   │   └── outputs.tf
+│   └── 02-host-cluster/             # Plane A: Terraform CC provider for VM/SSH DB
+│       ├── main.tf
+│       └── variables.tf
+├── kubernetes/
+│   └── README-k8s-setup.md          # Plane B: Helm/UI steps for kuber-agent + CNPG
+├── scripts/
+│   └── install-cc.sh                # Downloads & runs official install-cc
+├── .gitignore                       # Excludes tfstate, private keys, .terraform
+└── README.md                        # Overview, architecture, and legal/trial notice
+
+6. DEPLOYMENT WORKFLOW FOR CODING AGENT TO IMPLEMENT
+- Step 1 (Infra): `terraform -chdir=terraform/01-infra apply -auto-approve`
+  Spins up `cc_lab_net` (`172.28.0.0/24`), `cc-controller` (.10), `db-node-1`
+  (.11), and `db-node-2` (.12).
+- Step 2 (Install CC 2.5.x): Run `scripts/install-cc.sh` inside `cc-controller`
+  using `S9S_CMON_PASSWORD` and `S9S_ROOT_PASSWORD` env vars for non-interactive
+  setup, then verify `systemctl status cmon kuber-proxy` is active.
+- Step 3 (Plane A - Traditional Cluster): Apply `terraform/02-host-cluster`
+  (or use Web UI) to deploy a 2-node PostgreSQL or MariaDB replication cluster
+  across `172.28.0.11` and `172.28.0.12`.
+- Step 4 (Plane B - Kubernetes Operator Cluster — Days 1-30 Enterprise Trial):
+  Enable Kubernetes in Docker Desktop (or run `kind create cluster`), navigate
+  to ClusterControl UI -> Kubernetes -> Environments -> Connect Environment
+  (`host.docker.internal:50051`), apply the generated `helm install` command for
+  `kuber-agent` in namespace `severalnines-system`, then deploy the
+  CloudNativePG operator and a 2-node PostgreSQL CRD cluster.
+
+7. RESOURCE BUDGET (FITS COMFORTABLY IN 32 GB RAM)
+- cc-controller container:      4 GB RAM limit, 2 CPU
+- db-node-1 & db-node-2:        2 GB RAM limit each (4 GB total), 1 CPU each
+- Local K8s (Docker Desktop):   6 GB RAM allocation (CNPG operator + 2 PG pods)
+- Total Lab Footprint:        ~14 GB RAM (leaves ~18 GB free on 32 GB laptop)
+================================================================================
+

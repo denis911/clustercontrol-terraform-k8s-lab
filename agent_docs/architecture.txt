@@ -1,0 +1,177 @@
+================================================================================
+ARCHITECTURE DECISION RECORD (ADR) & HIGH-LEVEL DESIGN RATIONALE
+Project: Hybrid Severalnines ClusterControl Lab (System Containers + Kubernetes)
+Author: Educational Portfolio Lab (Public GitHub Repository)
+================================================================================
+
+1. CONTEXT & PROBLEM STATEMENT
+------------------------------
+Enterprise database estates rarely live in a single runtime paradigm. Most
+organizations operate a hybrid mix of stateful databases on traditional Linux
+servers/VMs alongside newer cloud-native workloads running on Kubernetes
+operators (such as CloudNativePG or MOCO).
+
+Historically, teams had to split operations across disconnected toolchains:
+SSH/Ansible/CMON scripts for Linux hosts, and bespoke CRD manifests/Helm
+charts for Kubernetes. With ClusterControl 2.5.x, Severalnines introduced
+general availability (GA) for Kubernetes Database Operator Management alongside
+its traditional host-based controller (CMON).
+
+Goal: Design a self-contained, zero-cloud-cost local lab on a single Windows 11
+workstation (32 GB RAM) that demonstrates both operational planes side-by-side
+under one ClusterControl control plane, suitable for reproducible learning and
+public GitHub documentation without violating vendor licensing or IP rules.
+
+2. HIGH-LEVEL HYBRID ARCHITECTURE (ASCII OVERVIEW)
+--------------------------------------------------
+
+  +--------------------------------------------------------------------------+
+  |                   CLUSTERCONTROL 2.5.x CONTROL PLANE                     |
+  |                (cc-controller: Ubuntu 22.04 System Container)            |
+  |                                                                          |
+  |   [ Ops-C Web UI ]        [ CMON Controller ]        [ kuber-proxy ]     |
+  |    (HTTPS :9443)            (RPC API :9501)           (gRPC :50051)      |
+  +---------+-------------------------+-------------------------+------------+
+            |                         |                         |
+            |       +-----------------+                 +-------+
+            |       | PLANE A: Traditional              | PLANE B: Cloud-Native
+            |       | Agentless SSH + systemd           | Kubernetes Operators
+            |       v                                   v
+            |  +-------------------------+    +-----------------------------+
+            |  | db-node-1 (.11)         |    | Local Kubernetes Cluster    |
+            |  | db-node-2 (.12)         |    | (Docker Desktop K8s / Kind) |
+            |  |                         |    |                             |
+            |  | - System Containers     |    | - kuber-agent (Helm)        |
+            |  | - Native PG / MariaDB   |    | - CloudNativePG / MOCO      |
+            |  | - Managed via Terraform |    | - Stateful Pods + PVCs      |
+            |  |   (`clustercontrol`     |    | - Managed via UI or GitOps  |
+            |  |   provider) & `s9s` CLI |    |   (GitHub PRs + Argo CD)    |
+            |  +-------------------------+    +-----------------------------+
+            |                                                ^
+            +---- Unified Fleet Observability & Backups -----+
+
+3. ARCHITECTURAL DECISIONS & RATIONALE
+--------------------------------------
+
+Decision 1: Hybrid Dual-Plane Topology (System Containers + Local Kubernetes)
+- Why: Running only VMs/containers misses ClusterControl's newer Kubernetes
+  operator orchestration (`kuber-proxy` + `kuber-agent` + CloudNativePG).
+  Conversely, running only Kubernetes misses ClusterControl's core strength:
+  agentless SSH lifecycle management, load-balancer orchestration, and
+  Terraform-driven provisioning on Linux hosts. Combining both in a single
+  4-component lab (~14 GB total RAM) showcases the full architectural picture
+  on one laptop.
+
+Decision 2: Installing ClusterControl via `install-cc` in a System Container
+            (Rejecting the Deprecated `severalnines/clustercontrol` Image)
+- Why: Severalnines officially deprecated its standalone Docker Hub image
+  (`severalnines/clustercontrol`, frozen at v2.0.0). Deploying Ubuntu 22.04 as
+  a `systemd`-enabled container and running the official `install-cc` script
+  installs current ClusterControl 2.5.x packages, including the `Ops-C` UI
+  and the `kuber-proxy` systemd service required for Kubernetes integration.
+
+Decision 3: System Containers (`systemd` + `sshd`) for Plane A Database Nodes
+- Why: For non-Kubernetes targets, ClusterControl operates agentlessly over
+  SSH and relies on `systemd` service units, OS package managers (`apt`), and
+  static IP addressing (`172.28.0.11..12`). System containers provide full
+  init/service semantics with ~2x-3x lower RAM overhead and sub-10-second boot
+  times compared to full Hyper-V or VirtualBox VMs.
+
+Decision 4: Respecting the CMON vs. Kubernetes Control-Plane Boundary
+- Why: Internally, ClusterControl separates traditional host management
+  (tracked by the `cmon` daemon) from Kubernetes operator management (bridged
+  via `kuber-proxy` to Kubernetes CRDs). Because Kubernetes-native clusters
+  are not stored in `cmon`, they cannot be managed via the `s9s` CLI, RPC API,
+  or `severalnines/clustercontrol` Terraform provider.
+- Design Impact: The lab explicitly uses **Terraform** for infrastructure and
+  Plane A host-based clusters, and **ClusterControl UI / GitOps (Argo CD)**
+  for Plane B Kubernetes operator clusters—mirroring real-world production
+  patterns.
+
+Decision 5: Outbound gRPC Agent Tunnel (`kuber-agent` -> `kuber-proxy:50051`)
+- Why: Instead of exposing the Kubernetes API server directly to external
+  management tools, ClusterControl uses an outbound gRPC connection initiated
+  by `kuber-agent` inside the cluster back to `kuber-proxy` on port 50051.
+  Exposing port 50051 from `cc-controller` to the Docker host allows a local
+  Kubernetes cluster (`host.docker.internal:50051`) to connect cleanly without
+  complex VPN or ingress routing.
+
+4. LICENSING LIFECYCLE: 30-DAY ENTERPRISE TRIAL VS. COMMUNITY EDITION (CE)
+--------------------------------------------------------------------------
+Every fresh online installation of ClusterControl begins with an automatic
+30-day Enterprise Edition evaluation period (no credit card required), after
+which it automatically downgrades to the perpetual free Community Edition (CE).
+
+  Capability / Layer                 | Days 1-30 (Enterprise Trial) | After Day 30 (Free CE)
+  -----------------------------------+------------------------------+---------------------------
+  Plane A Infrastructure (`01-infra`)| Full (Terraform Docker/VM)   | Full (Terraform Docker/VM)
+  -----------------------------------+------------------------------+---------------------------
+  Plane A DB Provisioning & Metrics  | Full (Terraform CC provider, | Partial (Deployment &
+  (`02-host-cluster` via CMON RPC)   | `s9s` CLI, RPC API, Web UI)  | monitoring remain active;
+                                     |                              | scaling/proxies gated)
+  -----------------------------------+------------------------------+---------------------------
+  Plane B Kubernetes Operator Ops    | Full (`kuber-proxy` +        | Generally gated / disabled
+  (CNPG / MOCO / GitOps / Argo CD)   | `kuber-agent` + Helm/CRDs)   | (requires paid license)
+  -----------------------------------+------------------------------+---------------------------
+  Automated Backups, PITR, Auto-     | Full (all Enterprise         | Locked (requires Advanced
+  Failover & Load Balancers          | automation unlocked)         | or Enterprise tier)
+
+Architectural Consequence:
+- Users can evaluate the complete dual-plane Hybrid Fleet lab during their
+  initial 30-day evaluation window.
+- After Day 30, the repository remains permanently functional as a Plane A
+  Terraform + host-based database deployment and monitoring lab under the
+  Community Edition license.
+
+5. EXPLICIT TRADEOFFS & CONSTRAINTS
+-----------------------------------
+
+  Dimension            | Chosen Design                    | Tradeoff / Limitation
+  ---------------------+----------------------------------+--------------------------------------
+  Feature Continuity   | Relies on standard 30-day trial  | Plane B Kubernetes orchestration and
+  After Day 30         | followed by perpetual CE tier.   | automated backups/failover lock after
+                       |                                  | Day 30 unless licensed.
+  ---------------------+----------------------------------+--------------------------------------
+  IaC Split Across     | Terraform for Plane A; UI/GitOps | Two different declarative mechanisms
+  Planes               | (Argo CD) for Plane B.           | rather than a single Terraform module
+                       |                                  | for both planes.
+  ---------------------+----------------------------------+--------------------------------------
+  Container Privilege  | `--privileged` + cgroup mount    | Required so `systemd` boots inside
+  Model                | for `cc-controller` & `db-node*`.| Docker/WSL2; strictly for isolated
+                       |                                  | local labs, never multi-tenant prod.
+  ---------------------+----------------------------------+--------------------------------------
+  Kernel & Storage     | Shared WSL2 Linux kernel and     | Per-node kernel tuning (`sysctl`) and
+  Fidelity             | local virtual volumes.           | realistic block-device I/O latency
+                       |                                  | cannot be benchmarked accurately.
+
+6. PUBLIC GITHUB PUBLISHING, IP & LICENSING COMPLIANCE
+------------------------------------------------------
+To protect repository maintainers and end users from accidental EULA or IP
+violations when cloning and running this lab:
+
+1. Zero Proprietary Artifacts in Version Control:
+   - Never commit Severalnines `.deb`/`.rpm` packages, cached installer blobs,
+     or pre-built container images containing ClusterControl software.
+   - Fetch `install-cc` dynamically at runtime from Severalnines' official
+     endpoint (`https://severalnines.com/downloads/cmon/install-cc`) so every
+     user directly accepts Severalnines' EULA / Community Edition license terms.
+
+2. Explicit Anti-Circumvention & Commercial Usage Guardrails:
+   - Do NOT include scripts, automation, or instructions intended to bypass,
+     reset, or extend the 30-day Enterprise evaluation period.
+   - Clearly inform users that commercial or production use of Advanced or
+     Enterprise capabilities (including Kubernetes operator orchestration,
+     backups, and automated failover) requires purchasing a license directly
+     from Severalnines AB.
+
+3. Clean Secret Hygiene & Prominent `README.md` Disclaimer:
+   - Generate all SSH keys dynamically via Terraform (`tls_private_key`) and
+     exclude `*.pem`, `id_ed25519*`, `*.tfstate*`, and `.terraform/` via
+     `.gitignore`.
+   - Place a prominent `Licensing, Trial Behavior & Legal Disclaimer` banner at
+     the top of `README.md` stating that this project is an independent,
+     community-created educational lab—not affiliated with, endorsed by, or
+     supported by Severalnines AB—and acknowledging that "Severalnines",
+     "ClusterControl", and "CCX" are registered trademarks of Severalnines AB.
+================================================================================
+
