@@ -119,6 +119,22 @@ Designed to run comfortably on a **32 GB RAM** workstation:
 
 ---
 
+## Prerequisites (Windows 11)
+
+- **Docker Desktop** (with WSL2 backend and **Kubernetes** enabled in *Settings → Kubernetes* for Plane B)
+- **Terraform CLI** (not bundled with Docker Desktop). Install using either:
+  - **winget:**
+    ```powershell
+    winget install Hashicorp.Terraform
+    ```
+  - **Chocolatey** (run in an Administrator terminal):
+    ```powershell
+    choco install terraform -y
+    ```
+  Open a new terminal and verify with `terraform -version`.
+
+---
+
 ## Repository Structure
 
 ```text
