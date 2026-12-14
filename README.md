@@ -147,8 +147,18 @@ clustercontrol-terraform-k8s-lab/
 │   └── 02-host-cluster/         # Plane A: Terraform CC provider (PostgreSQL 17)
 ├── kubernetes/
 │   └── README-k8s-setup.md      # Plane B: Docker Desktop K8s + kuber-agent + CNPG
+├── drills/                      # Step-by-step student lab drills (01..04)
 ├── scripts/
 │   └── install-cc.sh            # Dynamically fetches & runs official install-cc
 ├── review/                      # Code review reports
 └── README.md                    # You are here
 ```
+
+---
+
+## Lab Drills
+
+1. [Drill 01: Infrastructure & Network Bring-Up](drills/01-infra-and-network.md)
+2. [Drill 02: Install ClusterControl 2.5.x](drills/02-install-clustercontrol.md)
+3. [Drill 03: Plane A — PostgreSQL 17 via Terraform](drills/03-plane-a-terraform-pg17.md)
+4. [Drill 04: Plane B — Kubernetes & CloudNativePG](drills/04-plane-b-k8s-cnpg.md)
