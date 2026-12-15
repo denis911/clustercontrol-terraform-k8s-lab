@@ -20,7 +20,7 @@ terraform -chdir=terraform/01-infra apply -auto-approve
 ## 3. Verify Network & Containers
 
 ```bash
-docker network inspect cc_lab_net --format '{{range .IPAM.Config}}{{.Subnet}} (gw {{.Gateway}}){{end}}'
+docker network inspect cc_lab_net --format "{{range .IPAM.Config}}{{.Subnet}} (gw {{.Gateway}}){{end}}"
 docker ps --filter "network=cc_lab_net" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 ```
 
