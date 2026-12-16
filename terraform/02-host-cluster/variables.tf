@@ -1,7 +1,7 @@
 variable "cc_api_url" {
   description = "ClusterControl RPC/API URL on cc-controller"
   type        = string
-  default     = "https://localhost:9501"
+  default     = "https://localhost:9501/v2"
 }
 
 variable "cc_api_user" {

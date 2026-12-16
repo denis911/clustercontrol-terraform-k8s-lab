@@ -17,7 +17,7 @@ provider "clustercontrol" {
 resource "clustercontrol_db_cluster" "pg17_plane_a" {
   db_cluster_create      = true
   db_cluster_name        = "plane-a-pg17"
-  db_cluster_type        = "postgresql"
+  db_cluster_type        = "postgresql_single"
   db_version             = var.db_version
   db_vendor              = "postgresql"
   db_admin_user_password = var.db_admin_user_password
