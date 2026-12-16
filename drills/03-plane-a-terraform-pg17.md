@@ -6,10 +6,19 @@
 
 Set your ClusterControl API password and PostgreSQL admin password, then apply:
 
+**Windows CMD:**
+```cmd
+set TF_VAR_cc_api_user_password=ChangeMe_Cmon123!
+set TF_VAR_db_admin_user_password=ChangeMe_Pg123!
+```
+
+**Bash / WSL:**
 ```bash
 export TF_VAR_cc_api_user_password="ChangeMe_Cmon123!"
 export TF_VAR_db_admin_user_password="ChangeMe_Pg123!"
+```
 
+```bash
 terraform -chdir=terraform/02-host-cluster init
 terraform -chdir=terraform/02-host-cluster apply -auto-approve
 ```
