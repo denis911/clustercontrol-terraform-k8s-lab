@@ -17,6 +17,11 @@ chmod +x "${INSTALLER_PATH}"
 echo "Running ClusterControl 2.5.x installer..."
 "${INSTALLER_PATH}"
 
+echo "Binding cmon RPC to 0.0.0.0 for Docker port forwarding..."
+sed -i 's/--bind-addr=/--bind-addr=0.0.0.0/' /etc/systemd/system/cmon.service
+systemctl daemon-reload
+systemctl restart cmon
+
 echo "Verifying cmon and kuber-proxy services..."
 systemctl is-active --quiet cmon
 systemctl is-active --quiet kuber-proxy
